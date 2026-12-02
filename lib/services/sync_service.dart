@@ -29,12 +29,12 @@ String describeSyncError(Object error) {
     AuthRetryableFetchException() => 'No connection',
     AuthException() => 'Session expired — sign in again',
     PostgrestException(:final code) => switch (code) {
-        // RLS rejected the write — almost always a stale/absent session.
-        '42501' => 'Not permitted — sign in again',
-        'PGRST301' => 'Session expired — sign in again',
-        '23505' => 'Conflicting record on the server',
-        _ => 'Server rejected the change',
-      },
+      // RLS rejected the write — almost always a stale/absent session.
+      '42501' => 'Not permitted — sign in again',
+      'PGRST301' => 'Session expired — sign in again',
+      '23505' => 'Conflicting record on the server',
+      _ => 'Server rejected the change',
+    },
     SocketException() => 'No connection',
     TimeoutException() => 'Connection timed out',
     ClientException() => 'No connection',
@@ -269,7 +269,8 @@ class SyncService {
     final existing = await store.item(item.uuid);
     final isNew = existing == null;
     final doneChanged = existing != null && existing.done != item.done;
-    final wasUndelete = existing != null && existing.isDeleted && !item.isDeleted;
+    final wasUndelete =
+        existing != null && existing.isDeleted && !item.isDeleted;
     item.updatedAt = DateTime.now().toUtc();
     item.isSynced = false;
     await store.putItems([item]);
@@ -279,10 +280,8 @@ class SyncService {
         isNew
             ? HistoryAction.created
             : doneChanged
-                ? (item.done
-                    ? HistoryAction.completed
-                    : HistoryAction.uncompleted)
-                : HistoryAction.edited,
+            ? (item.done ? HistoryAction.completed : HistoryAction.uncompleted)
+            : HistoryAction.edited,
       );
     }
     unawaited(pushPending());
@@ -361,8 +360,9 @@ class SyncService {
     for (final item in pending) {
       try {
         await _db.from('items').upsert(item.toMap(), onConflict: 'uuid');
-        item.isSynced = true;
-        await store.putItems([item]);
+        // Not putItems([item]): that would write this stale copy over an edit
+        // made during the upsert (issue #3).
+        await store.markItemSynced(item.uuid, item.updatedAt);
         lastSyncedAt.value = DateTime.now();
         _markReachable();
         pushed++;
@@ -431,24 +431,30 @@ class SyncService {
   void _startRealtime() {
     // Rows arriving at all proves the socket is up, so a reconnect that the
     // 30s probe hasn't noticed yet still clears the offline indicator.
-    _sub = _db.from('items').stream(primaryKey: ['uuid']).listen(
-      (rows) {
-        _markReachable();
-        _applyRemote(rows);
-      },
-      onError: (Object e, StackTrace _) {
-        if (isOfflineError(e)) _markUnreachable();
-      },
-    );
-    _historySub = _db.from('history_events').stream(primaryKey: ['uuid']).listen(
-      (rows) {
-        _markReachable();
-        _applyRemoteHistory(rows);
-      },
-      onError: (Object e, StackTrace _) {
-        if (isOfflineError(e)) _markUnreachable();
-      },
-    );
+    _sub = _db
+        .from('items')
+        .stream(primaryKey: ['uuid'])
+        .listen(
+          (rows) {
+            _markReachable();
+            _applyRemote(rows);
+          },
+          onError: (Object e, StackTrace _) {
+            if (isOfflineError(e)) _markUnreachable();
+          },
+        );
+    _historySub = _db
+        .from('history_events')
+        .stream(primaryKey: ['uuid'])
+        .listen(
+          (rows) {
+            _markReachable();
+            _applyRemoteHistory(rows);
+          },
+          onError: (Object e, StackTrace _) {
+            if (isOfflineError(e)) _markUnreachable();
+          },
+        );
   }
 
   void _stopRealtime() {

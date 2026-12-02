@@ -31,6 +31,12 @@ abstract class LocalStore {
   /// Inserts or replaces by `uuid`, in one transaction.
   Future<void> putItems(Iterable<Item> items);
 
+  /// After a push: sets `isSynced` on the stored row only if its `updatedAt`
+  /// still equals [pushedUpdatedAt], checked and written in one transaction.
+  /// An edit made while the push was in flight stays pending, so the next push
+  /// sends it. Returns whether the row was marked.
+  Future<bool> markItemSynced(String uuid, DateTime pushedUpdatedAt);
+
   /// Inserts or replaces by `uuid`, in one transaction.
   Future<void> putHistory(Iterable<HistoryEvent> events);
 

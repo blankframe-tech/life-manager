@@ -69,6 +69,17 @@ class MemoryStore implements LocalStore {
   }
 
   @override
+  Future<bool> markItemSynced(String uuid, DateTime pushedUpdatedAt) async {
+    final row = _items[uuid];
+    if (row == null || !row.updatedAt.isAtSameMomentAs(pushedUpdatedAt)) {
+      return false;
+    }
+    row.isSynced = true;
+    _changes.add(null);
+    return true;
+  }
+
+  @override
   Future<void> putHistory(Iterable<HistoryEvent> events) async {
     for (final h in events) {
       _history[h.uuid] = _copyEvent(h);
