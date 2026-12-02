@@ -152,6 +152,8 @@ see the commented block at the bottom of `supabase/schema.sql`.
 flutter test          # requires a Dart SDK whose install path has no spaces
 ```
 
+CI runs `scripts/check.sh` (identifier guard, codegen, `flutter analyze`, `flutter test`) on every pull request and push to `main` (`.github/workflows/check.yml`).
+
 > Note: on Windows, if your user profile path contains a space (e.g.
 > `C:\Users\First Last\`), `flutter test` currently fails while building the
 > Apple-only `objective_c` native-asset hook (an upstream Dart bug — the SDK

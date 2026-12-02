@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # IsarCore is downloaded on Linux by test/support/isar_core.dart.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.9 # Dart 3.12.2, matches environment.sdk in pubspec.yaml
+          cache: true
+          pub-cache: true
+      - name: scripts/check.sh (identifier guard, codegen, analyze, test)
+        run: scripts/check.sh
