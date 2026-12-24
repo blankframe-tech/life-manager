@@ -1,4 +1,4 @@
-Frozen until the owner moves it to GTM: personal tool outside the November bet; only security fixes (LM-1 waits on the owner's go), LEARNINGS.md and a demo page. Call source: `~/Everything/dev/products/decision.md` (November bet, default A).
+Frozen until the owner moves it to GTM: personal tool outside the November bet; only security fixes (LM-1 waits on the owner's go), LEARNINGS.md and a demo page. Call source: `~/Everything/dev/products/extras/decision.md` (November bet, default A).
 
 # AGENTS.md — Life Manager
 
@@ -8,7 +8,7 @@ Supabase sync exists but is off (`kCloudSyncEnabled` in `lib/app_modules.dart`).
 - **Modules:** every feature is a `LifeModule` in `lib/modules/<name>/`, enabled
   and ordered in `lib/app_modules.dart`. Read [docs/MODULES.md](docs/MODULES.md)
   before adding, removing or reordering one.
-- **Canvas** (branch `refresh`): the app can reshape itself from the user's
+- **Canvas** (on `main`): the app can reshape itself from the user's
   own notes, chats and CSVs, offline. Code in `lib/canvas/`; read
   [docs/CANVAS.md](docs/CANVAS.md) before touching the shaper rules or the
   blueprint JSON. `test/canvas/` asserts on `lib/canvas/samples.dart`.
