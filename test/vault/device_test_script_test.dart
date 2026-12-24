@@ -1,5 +1,6 @@
 // scripts/device_test.sh must not go on without a real iPhone: `flutter run`
 // would pick Chrome. A stub `flutter` lists the devices and logs its arguments.
+// It runs a copy: in the repo a personal assets/seed/seed.json stops the script.
 @TestOn('mac-os')
 library;
 
@@ -32,8 +33,11 @@ case "\$1" in
 esac
 ''');
     Process.runSync('chmod', ['+x', stub.path]);
+    Directory('${tmp.path}/repo/scripts').createSync(recursive: true);
+    final script = File('scripts/device_test.sh')
+        .copySync('${tmp.path}/repo/scripts/device_test.sh');
     final r = Process.runSync(
-      'scripts/device_test.sh',
+      script.path,
       args,
       environment: {'PATH': '${tmp.path}:/usr/bin:/bin'},
     );

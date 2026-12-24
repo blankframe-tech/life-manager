@@ -9,6 +9,8 @@ plus the build (a few minutes the first time). It uses one made-up note.
 - [ ] iPhone connected by cable, unlocked, and Developer Mode on
       (Settings › Privacy & Security).
 - [ ] AirDrop on, on both the iPhone and the Mac.
+- [ ] `jq` on the Mac (`jq --version`). Recent macOS has it; otherwise
+      `brew install jq`.
 - [ ] Best on a phone without your own Life Manager data. If the app is already
       there, its data stays, the test note is added to it, and the vault you send
       back holds everything in the app (encrypted; the Mac script opens it in
