@@ -136,6 +136,8 @@ Never host a web build made while `seed.json` exists: build the web app with
   already pins `platform :ios, '13.0'` (Isar needs iOS 13+). Open
   `ios/Runner.xcworkspace`, select **Runner → Signing & Capabilities**, tick
   **Automatically manage signing**, and pick your Apple ID team. Then run.
+- **Check it on the iPhone:** `scripts/device_test.sh` installs the app and walks you
+  through a vault round trip ([docs/DEVICE_TEST.md](docs/DEVICE_TEST.md)).
 - **Android:** `minSdk` is set to **33 (Android 13)** in
   `android/app/build.gradle.kts`.
 
