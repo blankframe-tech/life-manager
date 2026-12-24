@@ -59,6 +59,17 @@ class IsarStore implements LocalStore {
       isar.writeTxn(() => isar.items.putAll(items.toList()));
 
   @override
+  Future<bool> markItemSynced(String uuid, DateTime pushedUpdatedAt) =>
+      isar.writeTxn(() async {
+        final row = await isar.items.filter().uuidEqualTo(uuid).findFirst();
+        if (row == null || !row.updatedAt.isAtSameMomentAs(pushedUpdatedAt)) {
+          return false;
+        }
+        await isar.items.put(row..isSynced = true);
+        return true;
+      });
+
+  @override
   Future<void> putHistory(Iterable<HistoryEvent> events) =>
       isar.writeTxn(() => isar.historyEvents.putAll(events.toList()));
 
