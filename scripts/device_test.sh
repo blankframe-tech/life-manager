@@ -12,6 +12,26 @@ if [ -e assets/seed/seed.json ]; then
   exit 1
 fi
 
+# Without an iPhone, `flutter run` would pick Chrome or macOS and the steps below
+# would be printed as if the app were on the phone.
+echo "Looking for the iPhone..."
+devices=$(flutter devices --machine)
+phones=$(jq -r --arg want "${1:-}" '($want | ascii_downcase) as $w | .[]
+  | select(.targetPlatform == "ios" and (.emulator | not))
+  | select([.id, .name] | any(ascii_downcase | startswith($w)))
+  | "\(.id)\t\(.name)"' <<<"$devices")
+if [ -z "$phones" ]; then
+  echo "No iPhone${1:+ called \"$1\"} found. Connect it by cable, unlock it, tap Trust," >&2
+  echo "turn on Developer Mode, then check that \`flutter devices\` lists it." >&2
+  exit 1
+fi
+if [ "$(wc -l <<<"$phones")" -gt 1 ]; then
+  echo "More than one iPhone found. Run this again with the id of one of them:" >&2
+  echo "$phones" >&2
+  exit 1
+fi
+phone=${phones%%$'\t'*}
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sent="$work/DeviceTest.lmvault"
@@ -30,8 +50,8 @@ mac_side make "$sent" "$passphrase" || { cat "$work/log" >&2; exit 1; }
 # `flutter run` installs over the old copy and keeps its data. `flutter install`,
 # `flutter drive` and `flutter test integration_test` uninstall the app first or
 # afterwards, which deletes the data on the phone: don't use them here.
-echo "Building and installing on the iPhone (a few minutes the first time)..."
-flutter run --release --no-resident ${1:+-d "$1"} || {
+echo "Building and installing on ${phones#*$'\t'} (a few minutes the first time)..."
+flutter run --release --no-resident -d "$phone" || {
   echo "Not installed. See \"If it doesn't install\" in docs/DEVICE_TEST.md." >&2
   exit 1
 }
