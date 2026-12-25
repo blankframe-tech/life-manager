@@ -13,8 +13,8 @@ import '../store/local_store.dart';
 /// One-time local bootstrap from `assets/seed/seed.json`.
 ///
 /// The real seed file is git-ignored (it holds personal data). A committed
-/// `seed.example.json` keeps the asset directory valid for fresh clones. If no
-/// usable seed is present the app simply starts empty and fills from the cloud.
+/// `seed.example.json` shows its shape and is never imported. Without a usable
+/// `seed.json` the app simply starts empty.
 ///
 /// UUIDs are derived deterministically (v5) from kind+title so an accidental
 /// re-seed can never create duplicates (the uuid index is unique+replace).
@@ -96,18 +96,16 @@ class SeedLoader {
     return items;
   }
 
-  /// Prefer the real (git-ignored) seed; fall back to the example if it holds
-  /// real-shaped data. Returns null when nothing usable is bundled.
+  /// The real (git-ignored) seed only, never the example: its made-up rows
+  /// must not land in someone's records. Null when nothing usable is bundled.
   static Future<String?> _loadAsset() async {
-    for (final path in ['assets/seed/seed.json', 'assets/seed/seed.example.json']) {
-      try {
-        final s = await rootBundle.loadString(path);
-        final decoded = jsonDecode(s);
-        final list = (decoded is Map ? decoded['items'] : decoded) as List?;
-        if (list != null && list.isNotEmpty) return s;
-      } catch (_) {
-        // Asset not bundled — try the next candidate.
-      }
+    try {
+      final s = await rootBundle.loadString('assets/seed/seed.json');
+      final decoded = jsonDecode(s);
+      final list = (decoded is Map ? decoded['items'] : decoded) as List?;
+      if (list != null && list.isNotEmpty) return s;
+    } catch (_) {
+      // Asset not bundled, or not a seed.
     }
     return null;
   }
