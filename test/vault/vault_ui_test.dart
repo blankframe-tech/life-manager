@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:life_manager/store/isar_store.dart';
+import 'package:life_manager/store/memory_store.dart';
 import 'package:life_manager/models/history_event.dart';
 import 'package:life_manager/models/item.dart';
 import 'package:life_manager/theme/app_theme.dart';
@@ -59,12 +61,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No vault yet'), findsOneWidget);
-    expect(find.textContaining('On My iPhone › Life Manager'), findsOneWidget);
+    // Tests run as Android, where no Files app shows the vault.
+    expect(find.textContaining('On My iPhone'), findsNothing);
+    expect(find.text('Share vault file'), findsNothing);
 
     await tester.tap(find.text('Set up vault'));
     await tester.pumpAndSettle();
     expect(find.textContaining('no way to recover'), findsOneWidget);
-    expect(find.text('Remember on this iPhone (Keychain)'), findsOneWidget);
+    expect(find.text('Remember on this phone'), findsOneWidget);
 
     FilledButton create() =>
         tester.widget(find.widgetWithText(FilledButton, 'Create vault'));
@@ -114,7 +118,96 @@ void main() {
     expect(find.text('Vault unlocked · auto-saves'), findsOneWidget);
     expect(find.text('Save now'), findsOneWidget);
     expect(find.text('Change passphrase'), findsOneWidget);
+
+    // The encrypted file can leave the phone.
+    final shared = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/share'),
+      (call) async {
+        shared.addAll((call.arguments as Map)['paths'] as List);
+        return 'ok';
+      },
+    );
+    await tester.tap(find.text('Share vault file'));
+    for (var i = 0; i < 200 && shared.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(shared, ['${dir.path}/LifeManager.lmvault']);
     svc.dispose();
+  });
+
+  testWidgets('a forgotten passphrase: starts a new vault, keeps the old '
+      'file', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('vault_forgot');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final svc =
+        await tester.runAsync(() async {
+              final svc = VaultService(
+                MemoryStore(),
+                prefs: await SharedPreferences.getInstance(),
+                documentsDir: () async => dir,
+                iterations: 1000,
+              );
+              await svc.saveVault('the forgotten one');
+              await svc.lock();
+              return svc;
+            })
+            as VaultService;
+    addTearDown(svc.dispose);
+    final old = File('${dir.path}/LifeManager.lmvault').readAsBytesSync();
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [vaultServiceProvider.overrideWithValue(svc)],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: VaultTiles()),
+          ),
+        ),
+      ),
+    );
+    await settle();
+    // Settings asks to unlock first, once per run; close that sheet if shown.
+    if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await settle();
+    }
+    await tester.tap(find.text('Forgot passphrase?'));
+    await settle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Start a new vault'));
+    await settle();
+    for (final label in ['Passphrase', 'Confirm passphrase']) {
+      await tester.enterText(
+        find.widgetWithText(TextField, label),
+        'one I will write down',
+      );
+    }
+    await tester.pump();
+    await tester.tap(find.text('Create vault'));
+    for (var i = 0; i < 20 && !svc.isUnlocked; i++) {
+      await settle();
+    }
+    await settle();
+
+    expect(find.text('Vault unlocked · auto-saves'), findsOneWidget);
+    final kept = dir.listSync().whereType<File>().singleWhere(
+      (f) => f.path.contains('LifeManager-old-'),
+    );
+    expect(kept.readAsBytesSync(), old);
   });
 
   group('opening a received file', () {
@@ -201,7 +294,7 @@ void main() {
 
       expect(find.text('Open vault'), findsOneWidget);
       expect(find.textContaining('shared.lmvault'), findsOneWidget);
-      expect(find.text('Remember on this iPhone (Keychain)'), findsNothing);
+      expect(find.text('Remember on this phone'), findsNothing);
     });
   });
 }

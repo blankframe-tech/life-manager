@@ -6,8 +6,8 @@
 
   The local Isar database holds real financial figures and is not encrypted at
   rest (Isar 3 has no encryption support), so it must not be copied off the
-  device by the platform. Nothing is lost by opting out: a new device signs in
-  and re-syncs everything from Supabase.
+  device by the platform. The encrypted vault is excluded with it: the way to a
+  new device is Settings > Data & Vault > Share vault file (cloud sync is off).
 -->
 <data-extraction-rules>
     <cloud-backup>

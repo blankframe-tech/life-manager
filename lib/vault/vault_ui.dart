@@ -7,7 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'vault_open_in.dart';
@@ -16,8 +18,12 @@ import 'vault_provider.dart';
 /// New passphrases must be at least this long.
 const kMinPassphraseLength = 10;
 
-/// Where iOS shows the vault, for the status row.
-const kVaultLocation = 'On My iPhone › Life Manager › ${VaultService.fileName}';
+/// Where the vault is, for the status row. Android keeps it in the app's
+/// private folder, which no file manager can open.
+String get _vaultLocation => defaultTargetPlatform == TargetPlatform.iOS
+    ? 'On My iPhone › Life Manager › ${VaultService.fileName}'
+    : 'Inside the app. It is lost with the app or the phone unless you '
+          'share a copy.';
 
 enum _Mode { setUp, unlock, change }
 
@@ -222,7 +228,7 @@ class _PassphraseSheetState extends State<_PassphraseSheet> {
                   if (widget.mode != _Mode.change && widget.offerRemember)
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Remember on this iPhone (Keychain)'),
+                      title: const Text('Remember on this phone'),
                       subtitle: const Text(
                         'Unlocks automatically when the app opens. '
                         'Never leaves this device.',
@@ -305,7 +311,8 @@ Future<void> openVaultFileFlow(
       }
     } catch (e) {
       if (context.mounted) _toast(context, _describe(e));
-      return;
+      // Not remembered, but unlocked: carry on with the received file.
+      if (e is! VaultKeychainException) return;
     }
     if (!context.mounted) return;
   }
@@ -374,14 +381,66 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
     }
   }
 
-  Future<void> _setUp() async {
+  Future<void> _setUp({bool replaceExisting = false}) async {
     final r = await _passphraseSheet(context, _Mode.setUp);
     if (r == null) return;
     await _run(() async {
-      await _svc.saveVault(r.passphrase, remember: r.remember);
+      await _svc.saveVault(
+        r.passphrase,
+        remember: r.remember,
+        replaceExisting: replaceExisting,
+      );
       return 'Vault saved. It now updates itself after every change.';
     });
   }
+
+  Future<void> _startOver() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Start a new vault?'),
+        content: const Text(
+          'The new vault holds what is on this phone now. Anything that is '
+          'only in the old vault is not in it.\n\n'
+          'The old file is kept under a dated name, but without its '
+          'passphrase nobody can open it. To keep a copy somewhere else, use '
+          '“Share vault file” first.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Start a new vault'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _setUp(replaceExisting: true);
+  }
+
+  /// The encrypted file, through the share sheet. The only way it leaves an
+  /// Android phone.
+  Future<void> _share() => _run(() async {
+    final file = _svc.isUnlocked ? await _svc.saveNow() : await _svc.vaultFile;
+    if (!mounted) return null;
+    // The share sheet needs an anchor rect on iPad or it throws.
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'application/octet-stream')],
+        fileNameOverrides: const [VaultService.fileName],
+        subject: 'Life Manager vault',
+        sharePositionOrigin: box == null
+            ? null
+            : Rect.fromLTWH(0, 0, box.size.width, box.size.height / 2),
+      ),
+    );
+    return null;
+  });
 
   Future<void> _unlock() async {
     final r = await _passphraseSheet(
@@ -439,8 +498,8 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
         title: const Text('Lock vault?'),
         content: Text(
           'Auto-save stops until you unlock again. Your data on this phone '
-          'stays.${remembered ? ' The passphrase is remembered in the '
-                    'Keychain, so the vault unlocks again next launch unless '
+          'stays.${remembered ? ' The passphrase is remembered on this '
+                    'phone, so the vault unlocks again next launch unless '
                     'you forget it.' : ''}',
         ),
         actions: [
@@ -463,7 +522,7 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
     if (forget == null) return;
     await _run(() async {
       await _svc.lock(forget: forget);
-      return forget ? 'Locked, and removed from the Keychain.' : 'Locked.';
+      return forget ? 'Locked, and the passphrase is forgotten.' : 'Locked.';
     });
   }
 
@@ -514,7 +573,7 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
                         : 'An encrypted file with all your data',
                   ),
                 ),
-                Text(kVaultLocation, style: TextStyle(color: c.inkSub)),
+                Text(_vaultLocation, style: TextStyle(color: c.inkSub)),
                 ValueListenableBuilder<Object?>(
                   valueListenable: svc.lastError,
                   builder: (context, error, _) => error == null
@@ -544,6 +603,13 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
             ),
           if (!unlocked && _exists)
             tile(CupertinoIcons.lock_open, 'Unlock vault', _unlock),
+          if (!unlocked && _exists)
+            tile(
+              CupertinoIcons.question_circle,
+              'Forgot passphrase?',
+              _startOver,
+              sub: 'Start a new vault from the data on this phone',
+            ),
           if (unlocked)
             tile(
               CupertinoIcons.floppy_disk,
@@ -552,6 +618,13 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
                 await _svc.saveNow();
                 return 'Vault saved.';
               }),
+            ),
+          if (unlocked || _exists)
+            tile(
+              CupertinoIcons.square_arrow_up,
+              'Share vault file',
+              _share,
+              sub: 'Keep an encrypted copy off this phone',
             ),
           tile(
             CupertinoIcons.folder_open,
@@ -573,8 +646,10 @@ class _VaultTilesState extends ConsumerState<VaultTiles> {
   }
 }
 
-/// App-root companion: unlocks silently from the Keychain at launch, and shows
-/// the "Open vault" sheet for `.lmvault` files opened from Files or AirDrop.
+/// App-root companion: unlocks silently from the Keychain at launch, shows
+/// the "Open vault" sheet for `.lmvault` files opened from Files or AirDrop,
+/// and asks once for the passphrase when the app is empty but a vault is here
+/// (a phone restored from a backup, which holds the vault but not the DB).
 /// Never blocks the app: local use works whether or not the vault unlocks.
 class VaultGate extends ConsumerStatefulWidget {
   const VaultGate({super.key, required this.child});
@@ -585,23 +660,23 @@ class VaultGate extends ConsumerStatefulWidget {
 }
 
 class _VaultGateState extends ConsumerState<VaultGate> {
-  static bool _triedKeychain = false;
+  /// The silent unlock. Anything that asks for the passphrase waits for it.
+  late final Future<bool> _keychainUnlock;
+  bool _asked = false;
 
   @override
   void initState() {
     super.initState();
-    if (!_triedKeychain) {
-      _triedKeychain = true;
-      // A wrong remembered passphrase just leaves it locked; Settings asks.
-      unawaited(
-        ref
-            .read(vaultServiceProvider)
-            .unlockFromKeychain()
-            .catchError((_) => false),
-      );
-    }
+    // A wrong remembered passphrase just leaves it locked; Settings asks.
+    _keychainUnlock = ref
+        .read(vaultServiceProvider)
+        .unlockFromKeychain()
+        .catchError((_) => false);
     VaultOpenIn.pending.addListener(_onOpenIn);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onOpenIn());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onOpenIn();
+      _offerUnlock();
+    });
   }
 
   @override
@@ -610,13 +685,53 @@ class _VaultGateState extends ConsumerState<VaultGate> {
     super.dispose();
   }
 
-  void _onOpenIn() {
+  Future<void> _onOpenIn() async {
+    if (VaultOpenIn.pending.value == null) return;
+    _asked = true; // the flow below asks for this phone's passphrase itself
+    await _keychainUnlock;
     final file = VaultOpenIn.pending.value;
     if (file == null || !mounted) return;
     VaultOpenIn.pending.value = null;
-    openVaultFileFlow(context, ref, file);
+    await openVaultFileFlow(context, ref, file);
+  }
+
+  Future<void> _offerUnlock() async {
+    await _keychainUnlock;
+    if (!mounted || _asked || !ref.read(onboardingDoneProvider)) return;
+    final svc = ref.read(vaultServiceProvider);
+    final store = ref.read(storeProvider);
+    if (svc.isUnlocked || !await svc.exists) return;
+    if ((await store.items()).isNotEmpty || !mounted || _asked) return;
+    _asked = true;
+    final r = await _passphraseSheet(
+      context,
+      _Mode.unlock,
+      subtitle:
+          'This phone has your vault, but the app is empty. Enter the '
+          'passphrase to bring your data back.',
+    );
+    if (r == null) return;
+    String message;
+    try {
+      final report = await svc.openVault(
+        await svc.vaultFile,
+        r.passphrase,
+        remember: r.remember,
+      );
+      message = 'Unlocked. ${report.summary}';
+    } on VaultKeychainException catch (e) {
+      message = e.message;
+    } catch (e) {
+      message = '${_describe(e)} Try again in Settings › Data & Vault.';
+    }
+    if (mounted) _toast(context, message);
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    ref.listen(onboardingDoneProvider, (_, done) {
+      if (done) _offerUnlock();
+    });
+    return widget.child;
+  }
 }
