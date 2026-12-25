@@ -69,7 +69,7 @@ Future<PickedVault?> pickVault() async {
       final f = (await source.readCurrent())!;
       return (bytes: f.bytes, modified: f.modified, source: source);
     } on Object catch (e) {
-      if (_isAbort(e)) return null;
+      if (isAbort(e)) return null;
       rethrow;
     }
   }
@@ -85,7 +85,7 @@ Future<PickedVault?> pickVault() async {
 }
 
 /// The user closed the picker (a DOMException named AbortError).
-bool _isAbort(Object e) => e.toString().contains('AbortError');
+bool isAbort(Object e) => e.toString().contains('AbortError');
 
 /// Writes back to the file the user opened (Chromium). Asks for write
 /// permission the first time; the browser shows its own prompt.
@@ -131,7 +131,7 @@ class HandleSource implements VaultSource {
 }
 
 /// Safari / Firefox: every sync downloads `LifeManager.lmvault` for the user
-/// to put back in iCloud Drive (or AirDrop to the iPhone).
+/// to AirDrop to the iPhone, or open there from iCloud Drive.
 class DownloadSource implements VaultSource {
   DownloadSource(this.name);
 
@@ -172,9 +172,19 @@ class NewFileSource implements VaultSource {
       download(bytes, vaultFileName);
       return null;
     }
+    // Picking an existing file empties it before we get the handle, so it can't
+    // be checked or merged here. A dated name keeps an accepted suggestion from
+    // landing on the vault the user already has.
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
     _handle ??= HandleSource(
       await (web.window as _Picker)
-          .showSaveFilePicker(_pickerOptions(suggestedName: vaultFileName))
+          .showSaveFilePicker(
+            _pickerOptions(suggestedName: 'LifeManager-$stamp.lmvault'),
+          )
           .toDart,
     );
     return _handle!.write(bytes);

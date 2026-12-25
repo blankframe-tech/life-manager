@@ -224,7 +224,8 @@ class _WebAppState extends State<WebApp> {
   }
 }
 
-/// Runs a sync and tells the user what happened. False if it failed.
+/// Runs a sync and tells the user what happened. False if it failed or the
+/// user closed the save dialog (nothing to report: the changes stay unsynced).
 Future<bool> _syncWithFeedback(
   WebVault vault,
   GlobalKey<NavigatorState> navigator,
@@ -237,6 +238,7 @@ Future<bool> _syncWithFeedback(
         '${e.message} The file on disk changed and could not be merged, so '
         'nothing was written.';
   } catch (e) {
+    if (isAbort(e)) return false;
     error = "Couldn't save the vault: $e";
   }
   final ctx = navigator.currentContext;
@@ -263,11 +265,9 @@ Future<bool> _syncWithFeedback(
       builder: (ctx) => AlertDialog(
         title: const Text('Downloaded $vaultFileName'),
         content: const Text(
-          'Put it back where your iPhone keeps it: save it over the old file '
-          'in iCloud Drive › Life Manager, or AirDrop it to your iPhone. The '
-          'app merges it when you open it (newer edits win).\n\n'
-          'If your browser renamed it (for example "LifeManager (1)"), '
-          'rename it back first.',
+          'Your iPhone does not have these changes yet. AirDrop the file to '
+          'your iPhone, or save it anywhere in iCloud Drive and tap it on the '
+          'iPhone. The app then merges it (newer edits win).',
         ),
         actions: [
           FilledButton(
@@ -408,8 +408,8 @@ class _VaultFileTile extends StatelessWidget {
         [
           vault.source.writesInPlace
               ? 'Sync writes back to this file.'
-              : 'Sync downloads the encrypted file; put it back in iCloud '
-                    'Drive › Life Manager.',
+              : 'Sync downloads the encrypted file; AirDrop it to your '
+                    'iPhone, or tap it there in iCloud Drive.',
           at == null
               ? 'Not synced in this session.'
               : 'Last synced ${DateFormat.Hm().format(at)}.',
