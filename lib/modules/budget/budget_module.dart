@@ -266,7 +266,9 @@ class _BudgetSettingsState extends ConsumerState<_BudgetSettings> {
       keyboardType: TextInputType.number,
       textAlign: TextAlign.center,
       decoration: InputDecoration(labelText: label),
-      onChanged: (_) => setState(() {}),
+      // The iPhone number pad has no return key, so submitting never fires.
+      // Half-typed splits are not saved.
+      onChanged: (_) => _sum() == 100 ? _saveSplit() : setState(() {}),
       onSubmitted: (_) => _saveSplit(),
       onEditingComplete: _saveSplit,
     ),
@@ -287,8 +289,7 @@ class _BudgetSettingsState extends ConsumerState<_BudgetSettings> {
               labelText: 'Monthly income (৳)',
               helperText: 'Used for the budget split below',
             ),
-            onSubmitted: (_) => _saveSalary(),
-            onEditingComplete: _saveSalary,
+            onChanged: (_) => _saveSalary(),
           ),
           const SizedBox(height: 14),
           Row(
