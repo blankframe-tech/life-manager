@@ -237,8 +237,9 @@ Future<bool> _syncWithFeedback(
     error =
         '${e.message} The file on disk changed and could not be merged, so '
         'nothing was written.';
+  } on SaveCancelled {
+    return false;
   } catch (e) {
-    if (isAbort(e)) return false;
     error = "Couldn't save the vault: $e";
   }
   final ctx = navigator.currentContext;

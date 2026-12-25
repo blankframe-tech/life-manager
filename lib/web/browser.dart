@@ -69,7 +69,7 @@ Future<PickedVault?> pickVault() async {
       final f = (await source.readCurrent())!;
       return (bytes: f.bytes, modified: f.modified, source: source);
     } on Object catch (e) {
-      if (isAbort(e)) return null;
+      if (_isAbort(e)) return null;
       rethrow;
     }
   }
@@ -85,7 +85,13 @@ Future<PickedVault?> pickVault() async {
 }
 
 /// The user closed the picker (a DOMException named AbortError).
-bool isAbort(Object e) => e.toString().contains('AbortError');
+bool _isAbort(Object e) => e.toString().contains('AbortError');
+
+/// The user closed the save dialog, so nothing was written. Its own type
+/// because a failed write can be an AbortError too, and must be reported.
+class SaveCancelled implements Exception {
+  const SaveCancelled();
+}
 
 /// Writes back to the file the user opened (Chromium). Asks for write
 /// permission the first time; the browser shows its own prompt.
@@ -180,13 +186,18 @@ class NewFileSource implements VaultSource {
         .replaceAll(':', '-')
         .split('.')
         .first;
-    _handle ??= HandleSource(
-      await (web.window as _Picker)
-          .showSaveFilePicker(
-            _pickerOptions(suggestedName: 'LifeManager-$stamp.lmvault'),
-          )
-          .toDart,
-    );
+    try {
+      _handle ??= HandleSource(
+        await (web.window as _Picker)
+            .showSaveFilePicker(
+              _pickerOptions(suggestedName: 'LifeManager-$stamp.lmvault'),
+            )
+            .toDart,
+      );
+    } on Object catch (e) {
+      if (_isAbort(e)) throw const SaveCancelled();
+      rethrow;
+    }
     return _handle!.write(bytes);
   }
 }

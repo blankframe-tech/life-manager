@@ -63,6 +63,29 @@ void main() {
     expect(suggested, matches(r'^LifeManager-\d{4}-\d\d-\d\dT[\d-]+\.lmvault$'));
     expect(find.text('Sync failed'), findsNothing);
     expect(find.text('Unsynced changes'), findsOneWidget);
+
+    // The browser blocking the write itself is also an AbortError: reported.
+    window['showSaveFilePicker'] = ((JSObject options) {
+      final handle = JSObject();
+      handle['name'] = 'x.lmvault'.toJS;
+      handle['queryPermission'] = ((JSAny? _) {
+        return Future<JSString>.value('granted'.toJS).toJS;
+      }).toJS;
+      handle['createWritable'] = (() {
+        return JSPromise<JSAny?>(
+          ((JSFunction resolve, JSFunction reject) {
+            reject.callAsFunction(
+              null,
+              web.DOMException('Blocked by Safe Browsing.', 'AbortError'),
+            );
+          }).toJS,
+        );
+      }).toJS;
+      return Future<JSObject>.value(handle).toJS;
+    }).toJS;
+    press('Sync');
+    await settle();
+    expect(find.text('Sync failed'), findsOneWidget);
     await tester.pumpWidget(const SizedBox()); // stops the auto-lock timer
   });
 }
