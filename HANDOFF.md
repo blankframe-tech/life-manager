@@ -33,7 +33,8 @@ backup / vault keep working. Full design, rules and the JSON contract:
     from outside before overwriting it.
   - `vault_ui.dart`: Settings → Data & Vault (`VaultTiles`) and `VaultGate`
     (silent Keychain unlock at launch; the Open vault sheet for files from
-    Files / AirDrop). `openVaultFileFlow` unlocks this phone's own vault
+    Files / AirDrop; one unlock prompt when the app is empty but a vault is
+    there, as after a restore to a new phone). `openVaultFileFlow` unlocks this phone's own vault
     first (or sets one up, with the 10-character rule) and only then merges
     the received file. The received file's passphrase is never made the
     session passphrase or written to the Keychain (`VaultService.openVault`
@@ -430,7 +431,8 @@ Settings → Data → **Delete all data**. `lib/services/reset_service.dart`, wi
 the confirmation in `lib/widgets/delete_everything_dialog.dart`.
 
 Wipes items and history from the local DB **and the cloud**, deletes the
-vault file (`Documents/LifeManager.lmvault` and its `.tmp`) and forgets the
+vault file (`Documents/LifeManager.lmvault`, its `.tmp` and any
+`LifeManager-old-*.lmvault` kept by "Forgot passphrase?") and forgets the
 Keychain passphrase, clears every preference (salary, split, theme, app lock)
 plus the Keychain-held salary and name, and signs out — back to the sign-in
 screen as on a fresh install. Copies of the vault elsewhere (iCloud Drive, a

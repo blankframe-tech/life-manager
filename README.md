@@ -32,14 +32,17 @@ background worker mirrors it to Supabase.
   `LifeManager.lmvault`, in Files › On My iPhone › Life Manager (copy it to
   iCloud Drive or AirDrop it like any file). It is AES-256-GCM under a
   PBKDF2-SHA256 key (600,000 rounds) from your passphrase, and it auto-saves
-  after every change while unlocked. "Remember on this iPhone" keeps the
+  after every change while unlocked. "Remember on this phone" keeps the
   passphrase in the Keychain so the vault unlocks at launch. Opening a vault
   (picker, or tapping a `.lmvault` in Files / AirDrop) merges it with
   last-write-wins, like sync. A received file's passphrase only opens that
   file: if your own vault is locked you unlock it first, and if you have none
   you set one up first. Files over 64 MB are refused. Delete all data also
   deletes the vault file and forgets the remembered passphrase. A lost
-  passphrase can't be recovered. The format
+  passphrase can't be recovered; "Forgot passphrase?" starts a new vault from
+  the data on the phone and keeps the old file under a dated name. On Android
+  the file is inside the app: "Share vault file" is how a copy leaves the
+  phone. The format
   is written for a future browser version using WebCrypto only:
   [docs/VAULT_FORMAT.md](docs/VAULT_FORMAT.md), code in `lib/vault/`.
 - **Web.** The same UI runs in Safari, Firefox and Chrome as static files:
@@ -97,8 +100,10 @@ dart run build_runner build            # generates lib/models/item.g.dart
 flutter run                            # local-only (no cloud) — works out of the box
 ```
 
-To enable cloud sync, put your keys in a `.env` file (kept out of source) and
-use the launch script, which reads `.env` and passes the keys to Flutter:
+Cloud sync is off by default, even with keys. To enable it, set
+`kCloudSyncEnabled = true` in `lib/app_modules.dart`, do the Supabase setup
+below, put your keys in a `.env` file (kept out of source) and use the launch
+script, which reads `.env` and passes the keys to Flutter:
 
 ```bash
 cp .env.example .env      # then fill in SUPABASE_URL and SUPABASE_ANON_KEY
@@ -110,16 +115,21 @@ Get the two values from the Supabase dashboard → **Project Settings → API**:
 `SUPABASE_URL` = the *Project URL*, `SUPABASE_ANON_KEY` = the *anon public* key.
 (The database password is **not** used by the client app.) You can also skip
 `.env` and pass `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...`
-directly. With no keys, the app runs fully offline (local-only).
+directly. With no keys, or with `kCloudSyncEnabled` left off, the app runs fully
+offline (local-only).
 
 ### Supabase setup (once)
 
 1. Create a project at supabase.com.
 2. **SQL Editor → New query →** paste [`supabase/schema.sql`](supabase/schema.sql) → **Run.**
-   This creates the `items` table, indexes, realtime, and a policy.
+   This creates the `items` and `history_events` tables, indexes, realtime, and
+   owner-only access policies.
 3. Realtime is enabled by the schema (`alter publication ... add table items`).
    If a second device doesn't update live, check **Database → Replication** and
    confirm `items` is in the `supabase_realtime` publication.
+4. Set up Google Sign-In (sync needs a signed-in user) and add
+   `GOOGLE_SERVER_CLIENT_ID` to `.env`: see "Auth setup" in
+   [`HANDOFF.md`](HANDOFF.md).
 
 ### Seeding your own data (optional)
 
@@ -141,12 +151,13 @@ Never host a web build made while `seed.json` exists: build the web app with
 - **Android:** `minSdk` is set to **33 (Android 13)** in
   `android/app/build.gradle.kts`.
 
-## Making it private (recommended)
+## Who can read the cloud copy
 
-The MVP schema uses a permissive policy so sync works with just the anon key and
-no login. Because this app holds financial data, adding **Supabase Auth** (email
-magic-link) plus a per-user `user_id` row policy is the recommended next step —
-see the commented block at the bottom of `supabase/schema.sql`.
+Only its owner. `supabase/schema.sql` turns on row-level security with policies
+scoped to `user_id = auth.uid()`, so the anon key alone reads and writes
+nothing. A project created with an older, permissive version of that file needs
+`supabase/migrate_auth_and_history.sql` once. To limit who can create an account
+at all, run `supabase/restrict_signups.sql`.
 
 ## Tests
 

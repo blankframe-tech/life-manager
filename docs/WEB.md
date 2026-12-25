@@ -22,17 +22,20 @@ or in the browser.
      you opened it (for example, the iPhone saved it), it is decrypted and
      merged first, newer edit wins, exactly like `VaultService` on the
      phone. If it can't be decrypted, nothing is written.
-   - **Safari / Firefox**: the browser downloads `LifeManager.lmvault`. Save
-     it over the old file in iCloud Drive › Life Manager, or AirDrop it to
-     the iPhone. The app merges it when you open it (last-write-wins). If the
-     browser renamed it ("LifeManager (1).lmvault"), rename it back.
+   - **Safari / Firefox**: the browser downloads `LifeManager.lmvault`.
+     AirDrop it to the iPhone, or save it anywhere in iCloud Drive and tap it
+     on the iPhone. The app then merges it (last-write-wins); a renamed file
+     ("LifeManager (1).lmvault") works too. The iPhone keeps its own vault in
+     On My iPhone › Life Manager and does not watch iCloud Drive.
      The download path can't see the original file, so it can't merge
      changes the iPhone made in the meantime. The iPhone merges when it opens
      the file, so nothing is lost; the newer edit of each item wins.
 
 A new vault ("Create a new vault", passphrase at least 10 characters,
 entered twice) lives in memory until the first Sync, which asks where to
-save it (Chrome) or downloads it (Safari / Firefox).
+save it (Chrome) or downloads it (Safari / Firefox). Chrome suggests a dated
+name, because its save dialog empties an existing file you choose to replace
+before the app can read it: never pick a vault you still need there.
 
 Code: `lib/boot/boot_web.dart` (startup), `lib/web/` (login, vault session,
 browser glue, guardrails), `lib/store/memory_store.dart` (the store).
@@ -66,7 +69,8 @@ Tests:
 scripts/check.sh                                   # VM: analyze + all tests
 flutter test --platform chrome test/web/vault_codec_browser_test.dart \
   test/web/guards_test.dart test/web/login_screen_test.dart \
-  test/store                                       # WebCrypto, web models
+  test/web/new_vault_test.dart \
+  test/store/memory_store_test.dart                # WebCrypto, web models
 ```
 
 ## Host it

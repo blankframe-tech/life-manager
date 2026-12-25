@@ -15,8 +15,6 @@ plus the build (a few minutes the first time). It uses one made-up note.
       there, its data stays, the test note is added to it, and the vault you send
       back holds everything in the app (encrypted; the Mac script opens it in
       memory and prints only the result).
-- [ ] On a fresh install the app also shows made-up sample items ("Lunch at
-      office", "Meet Jane 31 July"). That is expected; leave them.
 
 **Run** `scripts/device_test.sh`. With more than one phone, add the name:
 `scripts/device_test.sh "My iPhone"`. When the app is installed, the script
@@ -28,7 +26,7 @@ prints the steps below and shows the test file in Finder.
    Manager.
 2. First sheet: this is the phone's own vault. Set it up with a new passphrase
    of at least 10 characters (or unlock it, if it exists), and turn on
-   "Remember on this iPhone".
+   "Remember on this phone".
 3. Second sheet, "Open vault": type the passphrase of the sent file, shown
    above. You should see "Imported: 1 added".
 4. Notes: open the test note, add " ok" to the end of its title, and tap
