@@ -129,5 +129,15 @@ void main() {
     await tester.tap(find.text('Try an example'));
     await tester.pumpAndSettle();
     expect(find.textContaining('tabs: '), findsOneWidget);
+
+    // The example is preview-only: its made-up rows can't be saved.
+    expect(tester.widget<FilledButton>(shape).onPressed, isNull);
+    expect(find.textContaining('only a preview'), findsOneWidget);
+    for (final d in kSampleSources) {
+      await tester.tap(find.byTooltip('Remove ${d.name}'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('only a preview'), findsNothing);
+    expect(tester.widget<FilledButton>(shape).onPressed, isNotNull);
   });
 }

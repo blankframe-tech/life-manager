@@ -153,7 +153,7 @@ are dropped, titles are clipped to 80 characters, tabs are capped at 6.
 | `lib/canvas/shaper.dart` | `Shaper.compile`, `quickItem` (the inline add field), `route` (the "Jot anything" field). |
 | `lib/canvas/canvas_store.dart` | `CanvasNotifier` (preview / commit / rename / hide / move / reset), `writeNewItems`. |
 | `lib/canvas/canvas_shell.dart` | `CanvasShell`, `CanvasPage`, `CanvasSectionView`. |
-| `lib/canvas/morph_screen.dart` | "Shape it your way": paste, file, example, preview, apply. |
+| `lib/canvas/morph_screen.dart` | "Shape it your way": paste, file, example (preview only, never saved), preview, apply. |
 | `lib/canvas/samples.dart` | The example sources. Tests assert on this exact text. |
 
 Entry points: onboarding page "Bring your own system", Settings → Layout,

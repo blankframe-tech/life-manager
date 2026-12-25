@@ -132,6 +132,8 @@ class _MorphScreenState extends ConsumerState<MorphScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final p = _preview;
+    // Made-up rows must never land in real records.
+    final hasExample = _docs.any(kSampleSources.contains);
     return Scaffold(
       appBar: AppBar(title: const Text('Shape it your way')),
       body: ListView(
@@ -217,9 +219,26 @@ class _MorphScreenState extends ConsumerState<MorphScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-          child: FilledButton(
-            onPressed: (p?.hasNewSections ?? false) && !_busy ? _apply : null,
-            child: Text(_busy ? 'Shaping…' : 'Shape my app'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasExample) ...[
+                Text(
+                  'The example is only a preview. Remove it above to shape '
+                  'the app from your own notes.',
+                  textAlign: TextAlign.center,
+                  style: context.text.bodySmall,
+                ),
+                const SizedBox(height: 8),
+              ],
+              FilledButton(
+                onPressed: (p?.hasNewSections ?? false) && !_busy && !hasExample
+                    ? _apply
+                    : null,
+                child: Text(_busy ? 'Shaping…' : 'Shape my app'),
+              ),
+            ],
           ),
         ),
       ),

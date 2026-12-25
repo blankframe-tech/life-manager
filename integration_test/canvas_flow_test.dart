@@ -1,5 +1,5 @@
-// The canvas end to end on a real Isar: shape the app from the built-in
-// example, use it, edit a row. Run on a booted simulator:
+// The canvas end to end on a real Isar: shape the app from the sample notes,
+// pasted as a user would, use it, edit a row. Run on a booted simulator:
 //   SHOTS_DIR=/tmp/shots flutter drive --driver test_driver/integration_test.dart \
 //     --target integration_test/canvas_flow_test.dart -d "iPhone 18 Pro"
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:isar_community/isar.dart';
 import 'package:life_manager/canvas/canvas_shell.dart';
 import 'package:life_manager/canvas/morph_screen.dart';
+import 'package:life_manager/canvas/samples.dart';
 import 'package:life_manager/models/history_event.dart';
 import 'package:life_manager/models/item.dart';
 import 'package:life_manager/providers/providers.dart';
@@ -29,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shape from the example, then use it', (tester) async {
+  testWidgets('shape from pasted notes, then use it', (tester) async {
     SharedPreferences.setMockInitialValues({'onboarding_done_v2': true});
     final prefs = await SharedPreferences.getInstance();
     final dir = await getTemporaryDirectory();
@@ -62,8 +63,11 @@ void main() {
       MaterialPageRoute(builder: (_) => const MorphScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Try an example'));
-    await tester.pumpAndSettle();
+    for (final d in kSampleSources) {
+      await tester.enterText(find.byType(TextField), d.text);
+      await tester.tap(find.text('Add this text'));
+      await tester.pumpAndSettle();
+    }
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
     await binding.takeScreenshot('canvas-1-preview');
