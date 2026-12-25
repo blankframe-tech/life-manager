@@ -287,7 +287,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const SizedBox(height: 14),
       Text(
         'Everything lives on this phone. No account, no cloud, no tracking. '
-        'Export a backup whenever you like, and lock the app with Face ID.',
+        'Lock the app with Face ID if you like.',
+        textAlign: TextAlign.center,
+        style: context.text.bodyLarge,
+      ),
+      const SizedBox(height: 14),
+      Text(
+        'Phone backups do not include your data. To get it back after losing '
+        'or changing your phone, set up an encrypted vault in Settings › '
+        'Data & Vault and keep a copy of the file somewhere else.',
         textAlign: TextAlign.center,
         style: context.text.bodyLarge,
       ),
