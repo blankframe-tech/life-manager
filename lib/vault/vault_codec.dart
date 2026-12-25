@@ -252,6 +252,16 @@ class VaultFormatException extends VaultException {
   const VaultFormatException(super.message);
 }
 
+/// The vault itself is fine, but the Keychain / Keystore refused to remember
+/// its passphrase.
+class VaultKeychainException extends VaultException {
+  const VaultKeychainException()
+    : super(
+        'Your vault is unlocked and saves itself, but this phone could not '
+        'remember the passphrase. You will be asked for it next time.',
+      );
+}
+
 /// Wrong passphrase, or the file was modified. AES-GCM can't tell them apart.
 class VaultAuthException extends VaultException {
   const VaultAuthException()

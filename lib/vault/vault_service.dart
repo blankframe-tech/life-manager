@@ -14,7 +14,11 @@ import '../store/local_store.dart';
 import 'vault_codec.dart';
 
 export 'vault_codec.dart'
-    show VaultException, VaultFormatException, VaultAuthException;
+    show
+        VaultException,
+        VaultFormatException,
+        VaultAuthException,
+        VaultKeychainException;
 
 /// Keeps everything in one encrypted file, `Documents/LifeManager.lmvault`,
 /// which iOS shows in Files › On My iPhone › Life Manager.
@@ -40,6 +44,7 @@ class VaultService {
        _keychain = keychain ?? _defaultKeychain;
 
   static const fileName = 'LifeManager.lmvault';
+  static const _oldPrefix = 'LifeManager-old-';
   static const _keychainKey = 'vault-passphrase';
   static const _deviceIdKey = 'vault.deviceId';
 
@@ -97,8 +102,12 @@ class VaultService {
   /// If a vault already exists it is merged in first, so edits made elsewhere
   /// (the web app) survive. If it can't be decrypted with [passphrase] this
   /// throws [VaultAuthException] and changes nothing — pass [replaceExisting]
-  /// to discard that file on purpose. Once unlocked, a different passphrase
-  /// throws [StateError]: use [changePassphrase].
+  /// (a forgotten passphrase) to keep that file under a dated name and start a
+  /// new one. Once unlocked, a different passphrase throws [StateError]: use
+  /// [changePassphrase].
+  ///
+  /// Throws [VaultKeychainException] if everything but remembering the
+  /// passphrase worked; so does [openVault] and [changePassphrase].
   Future<File> saveVault(
     String passphrase, {
     bool remember = false,
@@ -114,12 +123,19 @@ class VaultService {
     _knownModified = null;
     // Verify + merge before touching session state.
     if (replaceExisting) {
-      _knownModified = await _modified();
+      await _setAside();
     } else {
       await _merge(passphrase);
     }
-    await _startSession(passphrase, remember: remember);
-    return _write(skipMerge: true);
+    await _startSession(passphrase);
+    final file = await _write(skipMerge: true);
+    if (remember) {
+      await _remember(passphrase);
+    } else if (replaceExisting) {
+      // Best effort: a passphrase remembered for the old vault can't open this.
+      await _keychain.delete(key: _keychainKey).catchError((_) {});
+    }
+    return file;
   });
 
   /// Decrypts [file] and merges it into the local DB (newer local edits win).
@@ -140,12 +156,14 @@ class VaultService {
     final plain = await VaultCodec.decrypt(env, key);
     final report = await backup.importJson(utf8.decode(plain));
     final isMain = file.absolute.path == (await vaultFile).absolute.path;
-    if (isMain && !isUnlocked) {
-      await _startSession(passphrase, remember: remember);
+    final unlocks = isMain && !isUnlocked;
+    if (unlocks) {
+      await _startSession(passphrase);
       _createdAt = env.header.createdAt;
     }
     // Just merged our own file: the next auto-save needn't re-read it.
     if (isMain) _knownModified = await _modified();
+    if (unlocks && remember) await _remember(passphrase);
     return report;
   });
 
@@ -160,8 +178,10 @@ class VaultService {
         await _merge(
           current,
         ); // keep anything written elsewhere under the old key
-        await _startSession(next, remember: remembered);
-        return _write(skipMerge: true);
+        await _startSession(next);
+        final file = await _write(skipMerge: true);
+        if (remembered) await _remember(next);
+        return file;
       });
 
   /// Writes the vault now with the session passphrase (Settings → Save now).
@@ -171,7 +191,10 @@ class VaultService {
   });
 
   /// Unlocks with the passphrase remembered in the Keychain: merges the
-  /// existing vault (or creates one). False if nothing is remembered. Throws
+  /// existing vault (or creates one, if this install has saved one before).
+  /// iOS keeps Keychain items when the app is deleted, so with no file and no
+  /// earlier save the passphrase is a previous install's: it is forgotten, not
+  /// used. False if nothing usable is remembered. Throws
   /// [VaultAuthException] if the remembered passphrase no longer opens the
   /// file; the vault then stays locked.
   Future<bool> unlockFromKeychain() async {
@@ -181,8 +204,11 @@ class VaultService {
     final file = await vaultFile;
     if (await file.exists()) {
       await openVault(file, saved);
-    } else {
+    } else if (prefs.containsKey(_deviceIdKey)) {
       await saveVault(saved);
+    } else {
+      await _keychain.delete(key: _keychainKey);
+      return false;
     }
     return true;
   }
@@ -201,13 +227,18 @@ class VaultService {
   });
 
   /// For "Delete all data": locks, forgets the Keychain passphrase and
-  /// deletes the vault file (and any half-written temp copy), so nothing can
-  /// merge the wiped data back on the next launch.
+  /// deletes the vault file (with any half-written temp copy and any older
+  /// vaults [_setAside] kept), so nothing can merge the wiped data back on the
+  /// next launch.
   Future<void> destroy() async {
     await lock(forget: true);
     await _serial(() async {
       final file = await vaultFile;
-      for (final f in [file, File('${file.path}.tmp')]) {
+      final kept = file.parent.listSync().whereType<File>().where((f) {
+        final name = f.path.split('/').last;
+        return name.startsWith(_oldPrefix) && name.endsWith('.lmvault');
+      });
+      for (final f in [file, File('${file.path}.tmp'), ...kept]) {
         if (await f.exists()) await f.delete();
       }
       _knownModified = _createdAt = null;
@@ -238,10 +269,35 @@ class VaultService {
     if (p.isEmpty) throw ArgumentError('Passphrase must not be empty.');
   }
 
-  Future<void> _startSession(
-    String passphrase, {
-    required bool remember,
-  }) async {
+  /// Renames the vault file to an unused dated name. Never deletes it: it may
+  /// be the only copy of something, and the passphrase may come back.
+  Future<void> _setAside() async {
+    final file = await vaultFile;
+    if (!await file.exists()) return;
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final base = '${file.parent.path}/$_oldPrefix$stamp';
+    var target = File('$base.lmvault');
+    for (var i = 2; await target.exists(); i++) {
+      target = File('$base-$i.lmvault');
+    }
+    await file.rename(target.path);
+  }
+
+  /// Last step of an operation: a Keychain failure must not undo or hide the
+  /// vault work that already succeeded.
+  Future<void> _remember(String passphrase) async {
+    try {
+      await _keychain.write(key: _keychainKey, value: passphrase);
+    } catch (_) {
+      throw const VaultKeychainException();
+    }
+  }
+
+  Future<void> _startSession(String passphrase) async {
     final salt = _randomBytes(VaultCodec.saltLength);
     final key = await VaultCodec.deriveKeyInBackground(
       passphrase,
@@ -253,9 +309,6 @@ class VaultService {
     _salt = salt;
     _passphrase = passphrase;
     unlocked.value = true;
-    if (remember) {
-      await _keychain.write(key: _keychainKey, value: passphrase);
-    }
     _startAutoSave();
   }
 

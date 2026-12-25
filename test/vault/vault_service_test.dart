@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar_community/isar.dart';
@@ -21,6 +22,14 @@ Item item(String uuid, String title, DateTime updatedAt) => Item()
   ..title = title
   ..updatedAt = updatedAt;
 
+/// A Keychain that has nothing and refuses every write.
+class _BrokenKeychain implements FlutterSecureStorage {
+  @override
+  dynamic noSuchMethod(Invocation i) => i.memberName == #read
+      ? Future<String?>.value()
+      : Future<void>.error(PlatformException(code: 'broken'));
+}
+
 void main() {
   late Directory tmp;
   var n = 0;
@@ -34,7 +43,10 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('vault_test'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Future<(Isar, VaultService)> device(String docs) async {
+  Future<(Isar, VaultService)> device(
+    String docs, {
+    FlutterSecureStorage? keychain,
+  }) async {
     final dir = Directory('${tmp.path}/$docs')..createSync(recursive: true);
     final isar = await Isar.open([ItemSchema, HistoryEventSchema],
         directory: dir.path, name: 'db${n++}');
@@ -42,6 +54,7 @@ void main() {
       IsarStore(isar),
       prefs: await SharedPreferences.getInstance(),
       documentsDir: () async => dir,
+      keychain: keychain,
       iterations: 1000, // shortcut: test speed only; app default is 600k
       autoSaveDelay: const Duration(milliseconds: 50),
     );
@@ -123,6 +136,72 @@ void main() {
 
     await vb.saveVault('different', replaceExisting: true);
     expect(file.readAsBytesSync(), isNot(before));
+
+    // The unreadable vault is kept, byte for byte, under a dated name.
+    List<File> kept() => [
+      for (final f in file.parent.listSync().whereType<File>())
+        if (f.path.contains('/LifeManager-old-')) f,
+    ];
+    expect(kept().single.readAsBytesSync(), before);
+
+    // A second one in the same second doesn't overwrite the first.
+    await vb.lock();
+    await vb.saveVault('third', replaceExisting: true);
+    expect(kept(), hasLength(2));
+
+    // "Delete all data" erases them with the vault.
+    await vb.destroy();
+    expect(kept(), isEmpty);
+  });
+
+  test('starting over forgets the old remembered passphrase', () async {
+    final (_, va) = await device('a');
+    await va.saveVault(pass, remember: true);
+    await va.lock();
+    await va.saveVault('a new passphrase', replaceExisting: true);
+    expect(await va.remembered, isFalse);
+  });
+
+  test('a failing Keychain still leaves a saved, auto-saving vault', () async {
+    final (a, va) = await device('a', keychain: _BrokenKeychain());
+    await expectLater(
+      va.saveVault(pass, remember: true),
+      throwsA(isA<VaultKeychainException>()),
+    );
+    expect(va.isUnlocked, isTrue);
+    expect(await va.exists, isTrue);
+
+    await va.lock();
+    final file = await va.vaultFile;
+    await expectLater(
+      va.openVault(file, pass, remember: true),
+      throwsA(isA<VaultKeychainException>()),
+    );
+    expect(va.isUnlocked, isTrue);
+
+    await put(a, item('later', 'after', DateTime.utc(2026, 10, 2)));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final (_, vb) = await device('b');
+    expect((await vb.openVault(file, pass)).itemsAdded, 1);
+  });
+
+  test('a passphrase left by a deleted install is forgotten, not used', () async {
+    const keychain = FlutterSecureStorage();
+    final prefs = await SharedPreferences.getInstance();
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    await prefs.clear();
+    await keychain.write(key: 'vault-passphrase', value: pass);
+    final (_, fresh) = await device('reinstalled');
+    expect(await fresh.unlockFromKeychain(), isFalse);
+    expect(await fresh.exists, isFalse);
+    expect(await fresh.remembered, isFalse);
+
+    // An install that saved a vault before still recreates a deleted file.
+    final file = await fresh.saveVault(pass, remember: true);
+    await fresh.lock();
+    file.deleteSync();
+    expect(await fresh.unlockFromKeychain(), isTrue);
+    expect(file.existsSync(), isTrue);
   });
 
   test('changePassphrase re-encrypts under the new one only', () async {
