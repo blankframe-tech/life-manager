@@ -1,22 +1,43 @@
 # Life Manager
 
-A fast, **offline-first** personal life manager for iOS and Android, built with
-Flutter. Your data stays on the phone, in a local database plus one encrypted
-vault file you control. Cloud sync exists but is **off by default** (V2).
-It organizes these things:
+**Your money, dues, tasks and notes in one private app that works offline.**
 
-| Tab | What it holds |
-|-----|---------------|
-| **Transactions** | A log of money actually spent and earned, by category, rolled up per week |
-| **Budget**   | A 65 / 20 / 15 monthly plan (Needs / Savings / Wants) with live ideal-vs-actual bars |
-| **Dealings** | A *Dena Paona* ledger — who you owe, who owes you, and your net position |
-| **Tasks**    | To-dos grouped into Time-sensitive · Admin & tech · Declutter/repairs, with due dates |
-| **Buy**      | Shopping split into Priority-0 (must-asap) and a Wishlist, with checkoff |
-| **Dreams**   | Big long-term wishes |
+Life Manager is for people who want to track their spending and to-dos without handing them to a company. Your data stays on your phone, and you can carry it in one encrypted file that only your passphrase opens. No account needed. Amounts are in taka (৳), and it has a proper *Dena Paona* ledger for who owes whom.
 
-Everything reads and writes to an on-device database **instantly** (0 ms — the
-UI never waits on the network). With cloud sync turned on (see V2 below), a
-background worker mirrors it to Supabase.
+<p>
+  <img src="docs/screenshots/home.png" width="24%" alt="Home screen with a greeting and a summary card for each module">
+  <img src="docs/screenshots/budget.png" width="24%" alt="Monthly budget split into needs, savings and wants">
+  <img src="docs/screenshots/home-dark.png" width="24%" alt="Home screen in dark mode">
+  <img src="docs/screenshots/budget-dark.png" width="24%" alt="Monthly budget in dark mode">
+</p>
+
+| Module | What it does |
+|---|---|
+| **Transactions** | Logs what you spend and earn, with weekly totals by category |
+| **Budget** | Splits your monthly income into needs, savings and wants |
+| **Dealings** | Tracks who you owe, who owes you, and where that leaves you |
+| **Tasks** | To-dos with due dates, grouped by type |
+| **Notes** | Quick notes you can search |
+| **Buy** | A shopping list split into must-haves and a wishlist |
+| **Dreams** | Long-term wishes, with no deadlines |
+
+It's a Flutter app for iOS and Android, and it also runs in the browser. It isn't in the app stores yet, so for now you build it yourself:
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter run        # no keys or accounts needed
+```
+
+## Contribute
+
+New contributors are welcome, and most starter issues need no phone or simulator.
+
+- **Start here:** [good first issues](https://github.com/blankframe-tech/life-manager/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22). Each one names the file to change and how to test it.
+- **Something bigger:** [help wanted](https://github.com/blankframe-tech/life-manager/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22help%20wanted%22).
+- **Speak Bangla?** Help us [translate the app](https://github.com/blankframe-tech/life-manager/issues/5).
+
+Comment on an issue to claim it, then read [CONTRIBUTING.md](CONTRIBUTING.md). AI coding tools are fine, as long as you've tested the change.
 
 ## V2 (branch `main`)
 
