@@ -90,6 +90,22 @@ List<WeekRollup> rollupByWeek(Iterable<Item> txns) {
   ];
 }
 
+/// The last [count] calendar weeks, oldest first, including the current week.
+/// Fill gaps for the trend chart without adding empty weeks to the log.
+List<WeekRollup> recentWeeks(
+  Iterable<WeekRollup> weeks,
+  int count, {
+  DateTime? now,
+}) {
+  final current = startOfWeek(now ?? DateTime.now());
+  final byStart = {for (final week in weeks) week.start: week};
+  return List.generate(count, (i) {
+    final daysAgo = (count - 1 - i) * 7;
+    final start = DateTime(current.year, current.month, current.day - daysAgo);
+    return byStart[start] ?? WeekRollup.empty(start);
+  });
+}
+
 /// "This week" / "Last week" / "4–10 Aug" — the heading above a week's rows.
 /// Pass [now] to make the relative part testable.
 String weekLabel(DateTime start, {DateTime? now}) {
