@@ -13,8 +13,8 @@ final _dayMonthYear = DateFormat('d MMM yyyy');
 /// always 7×24h.
 DateTime startOfWeek(DateTime d) {
   final local = d.toLocal();
-  final midnight = DateTime(local.year, local.month, local.day);
-  return midnight.subtract(Duration(days: midnight.weekday - DateTime.monday));
+  final daysSinceMonday = local.weekday - DateTime.monday;
+  return DateTime(local.year, local.month, local.day - daysSinceMonday);
 }
 
 /// One week of transactions plus its totals — what the log groups by.
@@ -94,7 +94,9 @@ List<WeekRollup> rollupByWeek(Iterable<Item> txns) {
 /// Pass [now] to make the relative part testable.
 String weekLabel(DateTime start, {DateTime? now}) {
   final current = startOfWeek(now ?? DateTime.now());
-  final weeksAgo = current.difference(start).inDays ~/ 7;
+  // Compare calendar dates so a clock change cannot shorten a week to six days.
+  DateTime dateOnly(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+  final weeksAgo = dateOnly(current).difference(dateOnly(start)).inDays ~/ 7;
   if (weeksAgo == 0) return 'This week';
   if (weeksAgo == 1) return 'Last week';
   return weekRangeLabel(start, now: now);
