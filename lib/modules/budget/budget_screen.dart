@@ -242,7 +242,7 @@ Future<void> editSalary(BuildContext context, WidgetRef ref) async {
         autofocus: true,
         keyboardType: TextInputType.number,
         decoration: const InputDecoration(prefixText: '৳ '),
-        onSubmitted: (t) => Navigator.pop(ctx, double.tryParse(t.trim())),
+        onSubmitted: (t) => Navigator.pop(ctx, parseAmount(t)),
       ),
       actions: [
         TextButton(
@@ -250,8 +250,7 @@ Future<void> editSalary(BuildContext context, WidgetRef ref) async {
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: () =>
-              Navigator.pop(ctx, double.tryParse(ctrl.text.trim())),
+          onPressed: () => Navigator.pop(ctx, parseAmount(ctrl.text)),
           child: const Text('Save'),
         ),
       ],

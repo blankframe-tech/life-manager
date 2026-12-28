@@ -6,6 +6,26 @@ final _dayMonth = DateFormat('d MMM');
 /// "৳2,000". Whole-taka only (the source figures are whole numbers).
 String money(num? v) => v == null ? '' : '৳${_money.format(v)}';
 
+/// Accept plain decimals and Western or South Asian digit grouping.
+/// Validate the groups before removing separators so 1,50 cannot become 150.
+double? parseAmount(String text) {
+  final value = text.trim().replaceFirst(RegExp(r'^৳ *'), '').replaceAllMapped(
+    RegExp('[০-৯]'),
+    (match) => (match[0]!.codeUnitAt(0) - '০'.codeUnitAt(0)).toString(),
+  );
+  if (!_amountPattern.hasMatch(value)) return null;
+  final amount = double.tryParse(value.replaceAll(RegExp('[, ]'), ''));
+  return amount != null && amount.isFinite ? amount : null;
+}
+
+final _amountPattern = RegExp(
+  r'^(?:(?:'
+  r'\d+' // Ungrouped
+  r'|\d{1,3}(?:[, ]\d{3})+' // 1,500,000
+  r'|\d{1,2}(?:[, ]\d{2})+[, ]\d{3}' // 15,00,000
+  r')(?:\.\d*)?|\.\d+)$',
+);
+
 /// Compact form used in dense chips: 33000 -> "33k", 500 -> "500".
 String moneyK(num? v) {
   if (v == null) return '';

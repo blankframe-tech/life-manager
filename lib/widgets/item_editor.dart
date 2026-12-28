@@ -10,6 +10,7 @@ import '../modules/module.dart';
 import '../providers/providers.dart';
 import '../services/txn_category_service.dart' show mergeUsedCategories;
 import '../theme/app_theme.dart';
+import '../util/format.dart';
 import 'new_category_dialog.dart';
 
 final _dateLabel = DateFormat('EEE, d MMM yyyy');
@@ -64,7 +65,7 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
   /// Set when a transaction is saved without a usable amount — an entry in a
   /// spending log with no number in it is the one thing that can't be fixed
   /// later by reading the title.
-  bool _amountMissing = false;
+  String? _amountError;
 
   bool get _isEdit => widget.existing != null;
   bool get _isTxn => widget.kind == ItemKind.txn;
@@ -120,9 +121,15 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
   Future<void> _save() async {
     final title = _title.text.trim();
     if (title.isEmpty) return;
-    final amount = double.tryParse(_amount.text.trim());
-    if (_isTxn && (amount == null || amount <= 0)) {
-      setState(() => _amountMissing = true);
+    final input = _amount.text.trim();
+    final amount = parseAmount(input);
+    if ((_isTxn && (amount == null || amount <= 0)) ||
+        (input.isNotEmpty && amount == null)) {
+      setState(() {
+        _amountError = _isTxn
+            ? 'Enter an amount above zero.'
+            : 'Enter a valid amount.';
+      });
       return;
     }
     HapticFeedback.lightImpact();
@@ -197,22 +204,7 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
                 const SizedBox(height: 12),
                 _categoryPicker(),
                 const SizedBox(height: 12),
-                _field(
-                  _amount,
-                  'Amount (৳)',
-                  keyboard: TextInputType.number,
-                  onChanged: _amountMissing
-                      ? (_) => setState(() => _amountMissing = false)
-                      : null,
-                ),
-                if (_amountMissing)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Text(
-                      'Enter an amount above zero.',
-                      style: TextStyle(color: c.negative, fontSize: 12),
-                    ),
-                  ),
+                _amountField(),
                 const SizedBox(height: 10),
                 _dateRow(label: 'Date', clearable: false),
                 const SizedBox(height: 10),
@@ -255,11 +247,7 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
               if (widget.kind == ItemKind.deal ||
                   widget.kind == ItemKind.budget ||
                   (!customKind && (_spec?.amount ?? false))) ...[
-                _field(
-                  _amount,
-                  'Amount (৳, optional)',
-                  keyboard: TextInputType.number,
-                ),
+                _amountField(),
                 const SizedBox(height: 10),
               ],
               _field(
@@ -279,12 +267,23 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
     );
   }
 
+  Widget _amountField() => _field(
+    _amount,
+    _isTxn ? 'Amount (৳)' : 'Amount (৳, optional)',
+    keyboard: TextInputType.number,
+    errorText: _amountError,
+    onChanged: _amountError != null
+        ? (_) => setState(() => _amountError = null)
+        : null,
+  );
+
   Widget _field(
     TextEditingController c,
     String hint, {
     bool autofocus = false,
     int maxLines = 1,
     TextInputType? keyboard,
+    String? errorText,
     ValueChanged<String>? onChanged,
   }) {
     return TextField(
@@ -294,7 +293,7 @@ class _ItemEditorState extends ConsumerState<_ItemEditor> {
       keyboardType: keyboard,
       onChanged: onChanged,
       style: context.text.bodyLarge,
-      decoration: InputDecoration(hintText: hint),
+      decoration: InputDecoration(hintText: hint, errorText: errorText),
     );
   }
 
