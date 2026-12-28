@@ -38,6 +38,10 @@ void main() {
       expect(startOfWeek(DateTime(2026, 8, 20, 14, 30)), _monday);
     });
 
+    test('returns Monday midnight across the Cairo clock change', () {
+      expect(startOfWeek(DateTime(2026, 4, 25)), DateTime(2026, 4, 20));
+    });
+
     test('keeps a Monday on itself, and pulls a Sunday back six days', () {
       expect(startOfWeek(DateTime(2026, 8, 17, 0, 1)), _monday);
       // Sunday the 16th belongs to the *previous* week, not the coming one.
@@ -127,6 +131,20 @@ void main() {
     test('names the current and previous week in words', () {
       expect(weekLabel(_monday, now: _thursday), 'This week');
       expect(weekLabel(DateTime(2026, 8, 10), now: _thursday), 'Last week');
+    });
+
+    test('keeps week labels across the spring-forward Sunday', () {
+      final now = DateTime(2026, 3, 9);
+      expect(weekLabel(now, now: now), 'This week');
+      expect(weekLabel(DateTime(2026, 3, 2), now: now), 'Last week');
+      expect(weekLabel(DateTime(2026, 2, 23), now: now), '23 Feb – 1 Mar');
+    });
+
+    test('keeps week labels across the fall-back Sunday', () {
+      final now = DateTime(2026, 11, 2);
+      expect(weekLabel(now, now: now), 'This week');
+      expect(weekLabel(DateTime(2026, 10, 26), now: now), 'Last week');
+      expect(weekLabel(DateTime(2026, 10, 19), now: now), '19–25 Oct');
     });
 
     test('older weeks get a date range', () {
