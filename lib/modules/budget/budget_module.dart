@@ -240,7 +240,7 @@ class _BudgetSettingsState extends ConsumerState<_BudgetSettings> {
   }
 
   void _saveSalary() {
-    final v = double.tryParse(_salary.text.trim());
+    final v = parseAmount(_salary.text);
     if (v != null && v > 0) ref.read(monthlySalaryProvider.notifier).set(v);
   }
 
