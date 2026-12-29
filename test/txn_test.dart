@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,43 @@ void main() {
 
     test('empty in, empty out', () {
       expect(rollupByWeek([]), isEmpty);
+    });
+  });
+
+  group('recentWeeks', () {
+    test('fills a gap and excludes transactions from 20 weeks ago', () {
+      final log = rollupByWeek([
+        _txn('Lunch', amount: 250, on: _thursday),
+        _txn('Bus', amount: 50, on: DateTime(2026, 8, 3)),
+        _txn('Old', amount: 99, on: DateTime(2026, 8, 17 - 20 * 7)),
+      ]);
+      final weeks = recentWeeks(log, 8, now: _thursday);
+      expect(weeks.map((w) => w.spent), [0, 0, 0, 0, 0, 50, 0, 250]);
+      expect(weeks[6].start, DateTime(2026, 8, 10));
+      expect(weeks[6].items, isEmpty);
+      expect(weeks[6].earned, 0);
+      expect(log, hasLength(3));
+    });
+
+    test('empty history yields consecutive Mondays across clock changes', () {
+      for (final monday in [DateTime(2026, 3, 9), DateTime(2026, 11, 2)]) {
+        final weeks = recentWeeks([], 3, now: monday);
+        expect(weeks.map((w) => w.start), [
+          DateTime(2026, monday.month, monday.day - 14),
+          DateTime(2026, monday.month, monday.day - 7),
+          monday,
+        ]);
+        expect(weeks.every((w) => w.items.isEmpty && w.net == 0), isTrue);
+      }
+    });
+
+    test('keeps only the last eight weeks in chronological order', () {
+      final log = rollupByWeek([
+        for (var i = 0; i < 10; i++)
+          _txn('Bus', amount: 10, on: DateTime(2026, 8, 17 - i * 7)),
+      ]);
+      final weeks = recentWeeks(log, 8, now: _thursday);
+      expect(weeks, log.take(8).toList().reversed);
     });
   });
 
@@ -299,6 +337,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Weekly trend'), findsOneWidget);
+      final chart = tester.widget<BarChart>(find.byType(BarChart));
+      expect(chart.data.barGroups, hasLength(8));
+      expect(chart.data.barGroups.last.barRods.last.toY, 250);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('−৳0'),
+        ),
+        findsNWidgets(6),
+      );
       // Both weeks listed under the chart, which is the accessible reading of
       // it — the chart itself is supplementary. "This week" three times: the
       // summary card and week header behind the sheet carry it too.

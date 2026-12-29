@@ -412,7 +412,7 @@ class _TrendSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     // Oldest → newest, so the chart reads left to right like a timeline.
-    final recent = weeks.take(_kTrendWeeks).toList().reversed.toList();
+    final recent = recentWeeks(weeks, _kTrendWeeks);
     final peak = recent.fold(
       0.0,
       (m, w) => [m, w.earned, w.spent].reduce((a, b) => a > b ? a : b),
