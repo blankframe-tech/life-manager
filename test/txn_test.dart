@@ -283,6 +283,28 @@ void main() {
       expect(find.text('Food 100%'), findsWidgets);
     });
 
+    testWidgets('says 1 entry for a week with one transaction',
+        (tester) async {
+      final thisWeek = startOfWeek(DateTime.now()).add(const Duration(days: 1));
+      await pump(tester, [
+        _txn('Lunch', amount: 250, on: thisWeek, category: 'Food'),
+      ]);
+
+      expect(find.text('1 entry'), findsOneWidget);
+      expect(find.text('1 entries'), findsNothing);
+    });
+
+    testWidgets('says 2 entries for a week with two transactions',
+        (tester) async {
+      final thisWeek = startOfWeek(DateTime.now()).add(const Duration(days: 1));
+      await pump(tester, [
+        _txn('Lunch', amount: 250, on: thisWeek, category: 'Food'),
+        _txn('Bus', amount: 50, on: thisWeek, category: 'Transport'),
+      ]);
+
+      expect(find.text('2 entries'), findsOneWidget);
+    });
+
     testWidgets('the summary card opens a weekly trend breakdown',
         (tester) async {
       final thisWeek = startOfWeek(DateTime.now()).add(const Duration(days: 1));
