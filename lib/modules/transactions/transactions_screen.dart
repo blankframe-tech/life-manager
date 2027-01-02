@@ -249,7 +249,9 @@ class TransactionsScreen extends ConsumerWidget {
               ),
               const Spacer(),
               Text(
-                '${week.items.length} entries',
+                week.items.length == 1
+                    ? '1 entry'
+                    : '${week.items.length} entries',
                 style: TextStyle(fontSize: 12, color: c.inkSub),
               ),
             ],
